@@ -27,6 +27,11 @@ from hosted.state import StateStore, build_runtime_bundle
 CORE_TABLES = ("schedules", "forecasts", "odds", "results", "decisions", "eligibility", "scheduler_slots")
 
 
+def standings_fingerprint(root):
+    return hashlib.sha256(b''.join(path.name.encode() + path.read_bytes()
+        for path in sorted((root / 'data' / 'raw').glob('standings*.csv')))).hexdigest()
+
+
 def core_fingerprint(ledger) -> str:
     state = {}
     for table in CORE_TABLES:
@@ -85,6 +90,7 @@ class HostedWorker:
         model_path = production_model_path(load_production_config(config_path))
         revision = os.environ.get("K_REVISION", os.environ.get("COURTSIDE_BUILD", "local-build"))
         now = utc()
+        original_standings = standings_fingerprint(self.root)
         run_id = None
         publish_due = False
         try:
@@ -110,7 +116,9 @@ class HostedWorker:
                 ledger.finish_worker_run(run_id, 'degraded' if degraded else 'success', summary, next_wake=wake)
 
             updated_metadata = joblib.load(model_path).metadata
-            if updated_metadata.get('snapshot_hash') != original_metadata.get('snapshot_hash'):
+            if (updated_metadata.get('snapshot_hash') != original_metadata.get('snapshot_hash')
+                    or updated_metadata.get('data_cutoff') != original_metadata.get('data_cutoff')
+                    or standings_fingerprint(self.root) != original_standings):
                 self.store.put('state/runtime.tar.gz', build_runtime_bundle(self.root, model_path), 'application/gzip')
             # Persist collection before attempting publication; a failed deploy cannot lose quota history.
             self.store.save_ledger(db_path)

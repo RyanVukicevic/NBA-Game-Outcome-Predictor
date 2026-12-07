@@ -6,6 +6,7 @@
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Dashboard refinements: dense game list, explainers, repaired detail layout, and themes. */
+.team-standing{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;font-weight:650;color:var(--ink);line-height:1.6;margin-top:6px;font-variant-numeric:tabular-nums}.team-standing>span{color:var(--muted);font-weight:500}.standings-context{color:var(--muted);font-size:11px;line-height:1.7;margin:8px 0 18px;max-width:85ch}.standings-context.negative{color:var(--red)}.table-records{display:flex;gap:16px;justify-content:space-between;margin-top:7px}.table-records>span{font-size:10px;color:var(--muted)}.table-records .team-standing{justify-content:flex-start;font-size:10px;margin-top:0}.team-cell .team-standing{justify-content:flex-start}.dialog-body .team-standing{margin-top:8px}
 body{background:var(--bg);color:var(--ink)}
 .brand-mark{background:var(--accent)}
 .brand-copy{min-width:0}.brand .developer{font-size:9px;color:var(--muted);font-weight:500;margin-top:3px;white-space:normal}

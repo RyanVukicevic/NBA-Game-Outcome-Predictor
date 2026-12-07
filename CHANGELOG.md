@@ -4,6 +4,10 @@
 
 ### Added
 
+- Official NBA season records and East/West positions on game cards, compact
+  rows, matchup/team details, and the Elo leaderboard. Standings refresh daily
+  after 4 AM Eastern, show snapshot age, and use no Odds API credits.
+
 - Daily private GCS ledger backups with a 30-day lifecycle and an authenticated
   `/health` endpoint compatible with Cloud Run routing.
 - Separate forward-only results for newly introduced exploratory EV thresholds.

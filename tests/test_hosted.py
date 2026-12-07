@@ -44,6 +44,31 @@ class FakeNotifier:
 
 
 class HostedTests(unittest.TestCase):
+    def test_standings_only_refresh_survives_a_cloud_cold_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            source=root/'original.sqlite3'
+            with Ledger(source) as ledger:
+                ledger.game('preserved','BOS','NYK')
+            store=StateStore(MemoryS3(),'bucket')
+            store.save_ledger(source)
+            def cycle(*args, **kwargs):
+                path=root/'data'/'raw'/'standings_attempt_2026_27.csv'
+                path.parent.mkdir(parents=True)
+                path.write_text('observed\n2026-12-07T10:00:00Z\n')
+                return dict(status='ok',requests=0,decisions=0,budget={'ready':True})
+            with patch.object(store,'restore_runtime'), \
+                 patch('hosted.worker.load_production_config'), \
+                 patch('hosted.worker.production_model_path',return_value=root/'model.joblib'), \
+                 patch('joblib.load',return_value=SimpleNamespace(metadata={'model_id':'m','snapshot_hash':'unchanged'})), \
+                 patch('hosted.worker.build_runtime_bundle',return_value=b'standings-runtime'), \
+                 patch('hosted.worker.plan',return_value=[]), \
+                 patch('hosted.worker.tick',side_effect=cycle), \
+                 patch.dict('os.environ',{'PUBLISH_PAGES':'false'}):
+                outcome=HostedWorker(store=store,root=root,work_dir=root/'work').run()
+            self.assertEqual(outcome['status'],'success')
+            self.assertEqual(store.get('state/runtime.tar.gz'),b'standings-runtime')
+
     def test_cloud_cycle_refreshes_due_inputs_and_persists_failed_collection_health(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

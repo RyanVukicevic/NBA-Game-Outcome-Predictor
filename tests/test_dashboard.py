@@ -165,6 +165,16 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
         self.assertEqual(overview['games'],[])
 
+    def test_standings_are_independent_of_elo_and_available_without_a_ledger(self):
+        standings=dict(available=True,season='2026-27',observed=self.now,stale=False,
+                       teams={'BOS':dict(wins=15,losses=8,conference='East',conference_rank=3)})
+        service=Dashboard(self.path,Path(self.temp.name)/'absent.joblib')
+        with patch('dashboard.service.read_standings',return_value=standings) as read:
+            overview=service.overview(now=self.now)
+        self.assertEqual(overview['standings'],standings)
+        read.assert_called_once_with(self.now)
+        self.assertFalse(self.path.exists())
+
     def test_overview_is_bounded_to_the_product_window(self):
         self.seed()
         with Ledger(self.path) as ledger:

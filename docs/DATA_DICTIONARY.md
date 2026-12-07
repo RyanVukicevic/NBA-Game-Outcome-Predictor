@@ -29,3 +29,25 @@ All event, issue, update, receipt, cutoff, and observation timestamps are stored
 as explicit UTC ISO-8601 values. The UI translates them without discarding UTC.
 American odds are a display conversion; decimal odds remain the calculation and
 persistence format.
+
+## NBA Standings Display Cache
+
+`data/raw/standings_YYYY_YY.csv` stores all 30 teams' official regular-season
+records and conference positions from NBA `LeagueStandingsV3`. Fields are
+`team`, `conference`, `conference_rank`, `wins`, `losses`, `win_pct`, `season`,
+and UTC `observed`. NBA conference position includes the provider's ordering
+for tied records; it is distinct from the model's Elo rank and last-ten record.
+
+The collector attempts one refresh per day, rolling over at 4 AM Eastern so
+overnight games can finish. `standings_attempt_YYYY_YY.csv` retains the attempt
+time even if the endpoint fails. Both CSVs travel in the private runtime bundle,
+including when standings change without new model history. Page loads only
+read the cache and never contact the NBA or Odds API. This feed does not use
+the Odds API key, requests, or monthly credit allowance.
+
+Incomplete/wrong-season snapshots are rejected. A failed refresh preserves the
+last valid cache; snapshots older than 36 hours are visibly stale, and missing
+records display `--`. Prior-season records are not reused for a new season.
+Standings are presentation context, not additional model inputs.
+
+Endpoint reference: [LeagueStandingsV3](https://github.com/swar/nba_api/blob/master/docs/nba_api/stats/endpoints/leaguestandingsv3.md).

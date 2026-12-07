@@ -19,6 +19,7 @@ from modeling import load_training_result, feature_importance_table
 from production import load_production_config, production_model_path
 from provenance import implementation_id, runtime_versions
 from tracking import Ledger, Policy, DB_PATH, american_odds, probability_report, summarize, utc
+from standings import read_standings
 from nba_api.stats.static.teams import get_teams
 
 CONFIDENCE_THRESHOLDS = (0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.95)
@@ -247,6 +248,7 @@ class Dashboard:
         model_id = model.get('model_id', 'unavailable')
         policy = Policy(model_id, bookmaker=bookmaker)
         base = dict(as_of=now, model=model, policy={**asdict(policy), 'id': policy.id},
+                    standings=read_standings(now),
                     teams={t['abbreviation']: dict(name=t['full_name'], city=t['city'], nickname=t['nickname'], id=t['id']) for t in get_teams()},
                     games=[], policies=[], books=['draftkings', 'fanduel'],
                     system=dict(ledger_available=False, read_only=True, hosting='Local computer', scheduler='No recorded activity'))

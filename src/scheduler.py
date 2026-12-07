@@ -136,6 +136,8 @@ def refresh_tracking(ledger, model_path, config_path, force=False, expected_mode
         raise ValueError("Pinned model file was replaced. Stop and deliberately select a new policy/model.")
     if result.metadata["implementation_id"] != implementation_id() or result.metadata["runtime"] != runtime_versions():
         raise ValueError("Pinned model source/runtime changed. Train and deliberately select a new model before scheduling.")
+    from standings import refresh_standings
+    refresh_standings()
     now = utc()
     today = pd.Timestamp(now).tz_convert("America/New_York").date()
     marker = ledger.rows("SELECT expires FROM scheduler_leases WHERE name=?", ("refresh:"+result.metadata["model_id"],))
