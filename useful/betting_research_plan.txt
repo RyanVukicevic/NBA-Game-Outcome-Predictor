@@ -1,0 +1,64 @@
+BETTING RESEARCH FOLLOW-UP - DECEMBER 6, 2026
+============================================
+
+Higher EV thresholds
+--------------------
+Added 9%, 11%, 13%, 15%, and 20% to the reporting layer. They reuse the exact
+locked model-value selections, prices, and outcomes, requiring no API calls.
+These thresholds were added after inspecting October-December results.
+Historical figures are retrospective exploration; freeze the candidates now
+and evaluate later games separately before promoting any strategy.
+Inspect profit concentration, odds bands, selected-side calibration, drawdown,
+coverage, and month-by-month results. Threshold portfolios overlap.
+
+Parlays - separate research portfolio, not enabled yet
+---------------------------------------------------
+Under independence, joint win probability is the product of leg probabilities.
+Expected net return per dollar = joint probability * actual decimal payout - 1.
+Multiplying raw sportsbook implied probabilities produces the break-even
+probability of the product price, not an independently verified true chance.
+Remove margin when estimating a market probability; retain the offered payout
+when computing EV. Preserve the actual quoted combined payout when available.
+
+Start with deterministic 2- and 3-leg rules, with a 5-leg comparison. One leg
+per game. All legs must have eligible forecasts and contemporaneous quotes
+available before the FIRST leg's start. Never assemble a historical parlay
+using each game's later T-60 quote if earlier games already started.
+Choose top EV with a fixed tie-breaker before outcomes; do not search all
+combinations and report only successful ones. State independence assumptions.
+Save ticket ID, rule/version, formation time, leg game and snapshot IDs,
+probabilities, odds, quote source, joint estimate, payout, stake, and settlement.
+Track pending, win/loss, void/push rules, ROI, drawdown, and uncertainty.
+Compare with singles under the same daily total stake, not unequal exposure.
+Use existing bulk moneyline snapshots first; no extra odds credit needed for
+arithmetic. Product-of-leg payout is a simulated price until book-verified.
+
+Player props - separate model and data collection pilot
+-----------------------------------------------------
+Team-win probabilities do not predict player points/rebounds/assists outcomes.
+Capture player ID, game ID, market, exact line, both side prices at that line,
+bookmaker, source/received times, and decision cutoff. Start with points only.
+Use player box scores for settlement and bookmaker-specific DNP/injury/void
+rules. Keep revisions and late stat corrections auditable.
+Model a distribution: expected minutes and minutes uncertainty, per-minute
+production, usage/lineup/injuries, opponent and pace. Estimate P(points>line)
+and validate/calibrate out of time; a mean projection alone is insufficient.
+Props odds are per event and market; budget a limited pilot before enabling
+collection. Three markets for ten games daily is roughly 900 credits/month at
+one region and snapshot, already exceeding the 500-credit shared allowance.
+Historical prop odds require a paid plan. Do not assume existing team results
+provide historical player-prop availability or executable odds.
+
+Audit findings motivating this research
+--------------------------------------
+T-60 EV>7: 81 settled bets, +$64.60 at flat $10. Largest win: Chicago at
+Minnesota on Nov 14, +690, +$69. Excluding it gives -$4.40. Underdog bets
+(decimal >2) generated +$86.40; others -$21.80. These are descriptive findings,
+not evidence that the pattern will persist. T-360 EV>7: +$75.90 on 63 bets;
+excluding the three largest wins gives -$52.80. The two horizons cover
+different games and do not establish the optimal betting time.
+
+Sources checked
+---------------
+https://sportsbook.draftkings.com/help/how-to-bet-parlay
+https://the-odds-api.com/liveapi/guides/v4/

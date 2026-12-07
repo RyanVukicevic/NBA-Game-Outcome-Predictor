@@ -22,7 +22,7 @@ from tracking import Ledger, Policy, DB_PATH, american_odds, probability_report,
 from nba_api.stats.static.teams import get_teams
 
 CONFIDENCE_THRESHOLDS = (0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.95)
-EV_THRESHOLDS = (0.05, 0.07)
+EV_THRESHOLDS = (0.05, 0.07, 0.09, 0.11, 0.13, 0.15, 0.20)
 DASHBOARD_DAYS = 90
 STRATEGY_DETAILS = {
     'favorite': dict(name='Market favorite', icon='landmark', rule='Bet the side with the shorter moneyline at the locked T-60 quote.', purpose='A market benchmark: can the model strategies beat simply backing the favorite?'),
@@ -40,10 +40,15 @@ for _threshold in CONFIDENCE_THRESHOLDS:
 for _threshold in EV_THRESHOLDS:
     _key = f'model_ev_{int(_threshold * 100)}'
     STRATEGY_DETAILS[_key] = dict(
-        name=f'Model value (EV > {int(_threshold * 100)}%)',
+        name=(f'Model value (EV > {int(_threshold * 100)}%)'
+              + (' / Exploratory' if _threshold >= .09 else '')),
         icon='badge-dollar-sign',
         rule=f'Bet the highest-EV side only when model probability x decimal odds - 1 is strictly above {int(_threshold * 100)}%.',
-        purpose='Tests a stricter price-aware buffer using the same immutable T-60 forecast and quote.')
+        purpose=('Tests a stricter price-aware buffer using the same immutable forecast and quote.'
+                 + (' Added December 6, 2026 after inspecting results: earlier performance is retrospective exploration, not a prespecified forward test.'
+                    if _threshold >= .09 else '')),
+        exploratory=_threshold >= .09,
+        introduced_at='2026-12-06' if _threshold >= .09 else None)
 
 
 def clean(value):

@@ -240,6 +240,22 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(seven.status, 'skipped')
         self.assertEqual(seven.stake, 0.0)
 
+    def test_new_ev_thresholds_are_nested_and_labeled_exploratory(self):
+        import pandas as pd
+        source=pd.DataFrame([dict(game_id='g',strategy='model_value',probability=.6,
+            selection='home',odds=1.9,american_odds=-111,stake=10.,profit=9.,
+            status='win',reason=None,settled_at='2026-11-01T00:00:00Z')])
+        derived=ev_strategy_rows(source).set_index('strategy')
+        for threshold in [9,11,13]:
+            self.assertEqual(derived.loc[f'model_ev_{threshold}','stake'],10.)
+        for threshold in [15,20]:
+            self.assertEqual(derived.loc[f'model_ev_{threshold}','status'],'skipped')
+            self.assertEqual(derived.loc[f'model_ev_{threshold}','stake'],0.)
+        for threshold in [9,11,13,15,20]:
+            self.assertTrue(STRATEGY_DETAILS[f'model_ev_{threshold}']['exploratory'])
+        self.assertFalse(STRATEGY_DETAILS['model_ev_7']['exploratory'])
+        self.assertEqual(source.iloc[0]['profit'],9.)
+
 
 if __name__=='__main__':
     unittest.main()
