@@ -48,7 +48,7 @@ for _threshold in EV_THRESHOLDS:
                  + (' Added December 6, 2026 after inspecting results: earlier performance is retrospective exploration, not a prespecified forward test.'
                     if _threshold >= .09 else '')),
         exploratory=_threshold >= .09,
-        introduced_at='2026-12-06' if _threshold >= .09 else None)
+        introduced_at='2026-12-07T01:52:02+00:00' if _threshold >= .09 else None)
 
 
 def clean(value):
@@ -104,6 +104,23 @@ def ev_strategy_rows(rows):
         frame.loc[below, 'reason'] = f'model_ev_below_{int(threshold * 100)}'
         derived.append(frame)
     return pd.concat(derived, ignore_index=True) if derived else rows.iloc[0:0].copy()
+
+
+def forward_strategy_results(rows):
+    output = {}
+    for key, detail in STRATEGY_DETAILS.items():
+        if not detail.get('exploratory'):
+            continue
+        frame = rows.loc[rows.strategy.eq(key)].copy() if not rows.empty else rows.copy()
+        if not frame.empty:
+            frame = frame.loc[pd.to_datetime(frame.cutoff, utc=True) >= pd.Timestamp(detail['introduced_at'])]
+        settled = frame.loc[frame.status.isin(['win', 'loss'])] if not frame.empty else frame
+        stake = float(settled.stake.sum()) if not settled.empty else 0.
+        profit = float(settled.profit.sum()) if not settled.empty else 0.
+        output[key] = dict(since=detail['introduced_at'], decisions=len(frame),
+                           settled_bets=len(settled), stake=stake, profit=profit,
+                           roi=profit / stake if stake else None)
+    return output
 
 
 def dashboard_summary(rows, original):
@@ -372,6 +389,7 @@ class Dashboard:
                         curve.append(dict(strategy=strategy, date=item['settled_at'], profit=running))
             return clean(dict(policy_id=policy_id, summary=dashboard_summary(rows, original), metrics=metrics,
                 calibration=calibration, rows=rows, curve=curve,
+                forward=forward_strategy_results(rows),
                 decisions=int(original.game_id.nunique()) if not original.empty else 0,
                 strategies=STRATEGY_DETAILS, stake_policy='Flat $10 per qualifying paper bet'))
 

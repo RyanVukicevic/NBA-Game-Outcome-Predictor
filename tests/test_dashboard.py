@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from dashboard.server import private_bind_host
 from dashboard.export_static import build_archive, export_snapshot
-from dashboard.service import Dashboard, ReadLedger, STRATEGY_DETAILS, ev_strategy_rows, signal, threshold_strategy_rows
+from dashboard.service import Dashboard, ReadLedger, STRATEGY_DETAILS, ev_strategy_rows, signal, threshold_strategy_rows, forward_strategy_results
 from tracking import Ledger, Policy, utc
 
 
@@ -255,6 +255,18 @@ class DashboardTests(unittest.TestCase):
             self.assertTrue(STRATEGY_DETAILS[f'model_ev_{threshold}']['exploratory'])
         self.assertFalse(STRATEGY_DETAILS['model_ev_7']['exploratory'])
         self.assertEqual(source.iloc[0]['profit'],9.)
+
+    def test_exploratory_forward_results_exclude_pre_introduction_cutoffs(self):
+        import pandas as pd
+        rows=pd.DataFrame([
+            dict(strategy='model_ev_11',cutoff='2026-12-07T01:00:00Z',status='win',stake=10.,profit=100.),
+            dict(strategy='model_ev_11',cutoff='2026-12-07T02:00:00Z',status='loss',stake=10.,profit=-10.),
+            dict(strategy='model_ev_11',cutoff='2026-12-08T02:00:00Z',status='pending',stake=10.,profit=None)])
+        result=forward_strategy_results(rows)['model_ev_11']
+        self.assertEqual(result['decisions'],2)
+        self.assertEqual(result['settled_bets'],1)
+        self.assertEqual(result['profit'],-10.)
+        self.assertEqual(result['roi'],-1.)
 
 
 if __name__=='__main__':

@@ -4,6 +4,12 @@
 
 ### Added
 
+- Daily private GCS ledger backups with a 30-day lifecycle and an authenticated
+  `/health` endpoint compatible with Cloud Run routing.
+- Separate forward-only results for newly introduced exploratory EV thresholds.
+- A regression-methods research plan covering time-respecting AIC/BIC selection,
+  shrinkage, player availability, and market-aware challengers.
+
 - Google Cloud Storage state with service-account authentication, collector
   leases, stale-write protection, and consistent migration snapshot preparation.
 
@@ -24,6 +30,10 @@
   documentation, and automated core test workflow.
 
 ### Changed
+
+- Persist refreshed prediction histories and Elo atomically after scheduler
+  refreshes, so the dashboard follows live inputs without refitting weights.
+- Cloud runtime checkpoints retain refreshed input state across cold starts.
 
 - Eligibility history uses deduplicated blocker sets, cutting the audited ledger
   from about 127 MB to 67 MB without changing dashboard output.

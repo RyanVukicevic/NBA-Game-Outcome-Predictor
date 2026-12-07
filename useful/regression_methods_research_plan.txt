@@ -1,0 +1,82 @@
+REGRESSION METHODS RESEARCH PLAN - DECEMBER 6, 2026
+================================================
+
+Scope and production boundary
+-----------------------------
+Keep the fitted production logistic regression and its paper policy unchanged.
+The Elo dashboard repair persists refreshed prediction state; it does not fit
+new coefficients, change model ID, or rewrite locked forecasts and decisions.
+All challengers get separate model IDs and reports. Compare on matched games,
+issue times, odds, eligibility, and stake budgets. Do not promote based solely
+on one profitable threshold or on repeatedly inspected historical seasons.
+
+Regression-class experiments
+----------------------------
+1. Compare a fixed subset shortlist: Elo only; Elo + rolling margin; current
+   lean main effects; main effects without rest; full current interactions.
+   Fit binomial logistic GLMs by ordinary maximum likelihood on identical rows.
+   AIC = -2*logLikelihood + 2*k. BIC = -2*logLikelihood + k*log(n).
+   Count intercept and independent parameters (design rank). Penalized and
+   class-weighted fits need separate treatment; do not blindly count their
+   coefficients and claim directly comparable AIC/BIC.
+2. Select AIC/BIC subsets within each training fold, then score the next block
+   of complete game dates. Compare with subset selection by validation log loss.
+   Ordinary leave-one-out PRESS can train on future NBA games; use expanding
+   forward prediction errors/deviance instead. Standardize within training only.
+3. Compare ridge and elastic-net shrinkage, grouped ablation, and stable signs
+   across seasons. Inspect collinearity/VIF and coefficient instability.
+   Preserve main effects when evaluating interactions. Correlation alone does
+   not establish feature redundancy or usefulness conditional on other inputs.
+4. Treat adjusted R-squared as relevant to a separate continuous margin/points
+   regression, not as the main score for binary winner probabilities. Logistic
+   pseudo-R-squared is descriptive and is not explained-variance R-squared.
+5. Record accuracy, log loss, Brier score, reliability by probability bin,
+   coverage, prospective paper ROI/drawdown, and uncertainty. Rank predictive
+   challengers by forward probability quality before testing betting policies.
+   Calibration is not fully assessed by one aggregate Brier/log-loss number.
+
+Additional challengers
+----------------------
+- Opponent-adjusted, recency-weighted strength and separate offense/defense.
+- Dynamic/state-space Elo with uncertainty, roster-change resets, and Bayesian
+  partial pooling. Tune using forward folds, not current standings preference.
+- Market-offset logistic regression: logit(p) = logit(no-vig market p) + feature
+  correction. Keep odds-free and market-aware versions separate; all quotes
+  must exist at the intended decision time. Compare with the market alone.
+- Player availability and expected minutes aggregated into roster strength;
+  encode only information published before cutoff, never actual game minutes.
+- Travel/time-zone transitions, back-to-backs, schedule density, and interaction
+  with team depth. Use scheduled prior games and exclude unobserved outcomes.
+- Mixture/regime models for early season, roster disruption, and playoffs, with
+  regularization because separate tiny regimes otherwise overfit.
+- Margin-distribution models with held-out probability calibration; compare
+  logistic regression, boosted trees, and restrained ensembles on matched data.
+
+Validation and future paper policies
+-----------------------------------
+Freeze a short challenger list before the next forward block. Do preprocessing,
+feature selection, regularization, and calibration inside training folds.
+Use chronological season/date splits, paired game comparisons, and clustered
+uncertainty. Report all attempted variants and coverage changes.
+Prospective policy examples: production odds-free model, reduced AIC/BIC model,
+market-offset model, and roster-aware model. Each runs the same prespecified
+stake/EV rules with its own identity and immutable records. One captured odds
+feed can serve all models; model variants do not require separate API calls.
+
+Accuracy is not an established ceiling or the only goal. A model with high
+winner accuracy can lose at short prices. A lower hit-rate strategy can profit
+at adequate payouts. Reliable probabilities and honest prices determine EV.
+
+Threshold exploration context
+-----------------------------
+The 9/11/13/15/20% EV variants were added after inspecting results. Historic
+profit for them is retrospective. Freeze introduction time and evaluate new
+games separately. Fixed $10 stakes: T-60 EV>11 returned $131.30 on $660 settled
+stake (19.89% ROI); T-360 EV>13 returned $144.10 on $470 (30.66%). These samples
+overlap other strategies and their profits must not be added together.
+
+Primary references
+------------------
+https://www.statsmodels.org/stable/generated/statsmodels.genmod.generalized_linear_model.GLMResults.html
+https://scikit-learn.org/stable/modules/calibration.html
+https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html
