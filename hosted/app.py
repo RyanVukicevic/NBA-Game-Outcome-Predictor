@@ -11,6 +11,7 @@ app = Flask(__name__)
 _lock = threading.Lock()
 
 
+@app.get("/health")
 @app.get("/healthz")
 def health():
     return jsonify(status="ok", service="courtside-worker")

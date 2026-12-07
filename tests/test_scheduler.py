@@ -286,10 +286,12 @@ class SchedulerTests(unittest.TestCase):
              patch("data.load_game_logs",return_value=self.history) as logs, patch("production.upcoming_games",return_value=[]), \
              patch("production.load_production_config",return_value=config), patch("scheduler.utc",side_effect=lambda value=None:utc(value or when)), \
              patch.object(self.l,"record_history"),patch.object(self.l,"settle_logs"), \
-             patch("config.PROCESSED_DIR",Path(self.temp.name)):
+             patch("config.PROCESSED_DIR",Path(self.temp.name)), \
+             patch('runtime_state.persist_prediction_state') as persist:
             refresh_tracking(self.l,"fake.joblib","fake.txt")
             refresh_tracking(self.l,"fake.joblib","fake.txt")
         self.assertEqual(update.call_count,1)
+        persist.assert_called_once_with(result,'fake.joblib')
         self.assertEqual(logs.call_count,2)
         self.assertEqual(logs.call_args_list[0].kwargs["refresh"],False)
         self.assertEqual(logs.call_args_list[1].args[0],["2026-27"])

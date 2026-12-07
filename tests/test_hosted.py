@@ -59,7 +59,9 @@ class HostedTests(unittest.TestCase):
             with patch.object(store, 'restore_runtime'), \
                  patch('hosted.worker.load_production_config'), \
                  patch('hosted.worker.production_model_path', return_value=root/'model.joblib'), \
-                 patch('joblib.load', return_value=SimpleNamespace(metadata={'model_id': 'm'})), \
+                 patch('joblib.load', side_effect=[SimpleNamespace(metadata={'model_id': 'm','snapshot_hash':'old'}),
+                                                   SimpleNamespace(metadata={'model_id': 'm','snapshot_hash':'new'})]), \
+                 patch('hosted.worker.build_runtime_bundle',return_value=b'refreshed-runtime'), \
                  patch('hosted.worker.plan', return_value=due), \
                  patch('hosted.worker.tick', side_effect=cycle), \
                  patch('hosted.worker.refresh_tracking') as refresh, \
@@ -67,6 +69,7 @@ class HostedTests(unittest.TestCase):
                 result = HostedWorker(store=store, root=root, work_dir=root/'work').run()
             self.assertEqual(result['status'], 'degraded')
             self.assertTrue(refresh.call_args.kwargs['force'])
+            self.assertEqual(store.get('state/runtime.tar.gz'),b'refreshed-runtime')
             restored = root/'restored.sqlite3'
             store.restore_ledger(restored)
             with Ledger(restored) as ledger:
@@ -78,9 +81,14 @@ class HostedTests(unittest.TestCase):
         class Bucket:
             def __init__(self): self.data = {}; self.next = 1
             def blob(self, name): return Blob(self, name)
+            def copy_blob(self, source, destination, name, if_generation_match):
+                target=destination.blob(name)
+                target.upload_from_string(self.data[source.name][1],if_generation_match=if_generation_match)
+                return target
         class Blob:
             def __init__(self, bucket, name): self.bucket, self.name = bucket, name
             def reload(self): self.generation = self.bucket.data[self.name][0]
+            def exists(self): return self.name in self.bucket.data
             def download_as_bytes(self, if_generation_match):
                 generation, data = self.bucket.data[self.name]
                 if generation != if_generation_match: raise PreconditionFailed('stale')
@@ -107,6 +115,10 @@ class HostedTests(unittest.TestCase):
                 self.assertFalse(other)
         with second.lease() as acquired:
             self.assertTrue(acquired)
+        first.put('state/predictions.sqlite3.gz',b'first-day-state','application/gzip')
+        first.put('state/predictions.sqlite3.gz',b'newer-state','application/gzip')
+        backups=[value[1] for key,value in bucket.data.items() if '/backups/' in key]
+        self.assertEqual(backups,[b'first-day-state'])
 
     def test_sqlite_backup_includes_committed_wal_rows(self):
         with tempfile.TemporaryDirectory() as directory:

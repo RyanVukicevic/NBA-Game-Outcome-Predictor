@@ -4,6 +4,10 @@ param(
     [string]$CloudflareAccountId,
     [string]$GcsBucket,
     [switch]$NoPublish,
+    [string]$Memory = '8Gi',
+    [int]$Cpu = 2,
+    [string]$BuildSourceBucket,
+    [switch]$StartPaused,
     [string]$R2Bucket = "courtside-state",
     [string]$PagesProject = "courtside-nba"
 )
@@ -39,6 +43,15 @@ function Invoke-RequiredGcloud {
     }
 }
 
+function Test-GcloudResource {
+    $PreviousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $script:Gcloud @args 2>$null | Out-Null
+        return $LASTEXITCODE -eq 0
+    } finally { $ErrorActionPreference = $PreviousPreference }
+}
+
 $ActiveAccount = & $Gcloud auth list --filter "status:ACTIVE" --format "value(account)"
 if ($LASTEXITCODE -ne 0 -or -not $ActiveAccount) {
     throw "Authenticate first with: & `"$Gcloud`" auth login"
@@ -54,21 +67,18 @@ if ($GcsBucket) {
     throw 'Supply GcsBucket or CloudflareAccountId for private state storage.'
 }
 
-& $Gcloud artifacts repositories describe $Repository --location $Region 2>$null
-if ($LASTEXITCODE -ne 0) {
+if (-not (Test-GcloudResource artifacts repositories describe $Repository --location $Region)) {
     Invoke-RequiredGcloud artifacts repositories create $Repository --repository-format docker --location $Region --quiet
 }
 
 foreach ($name in @("courtside-runtime", "courtside-scheduler")) {
-    & $Gcloud iam service-accounts describe "$name@$ProjectId.iam.gserviceaccount.com" 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    if (-not (Test-GcloudResource iam service-accounts describe "$name@$ProjectId.iam.gserviceaccount.com")) {
         Invoke-RequiredGcloud iam service-accounts create $name --display-name $name --quiet
     }
 }
 
 foreach ($secret in $Secrets) {
-    & $Gcloud secrets describe $secret 2>$null
-    if ($LASTEXITCODE -ne 0) { throw "Create Secret Manager secret '$secret' before deploying." }
+    if (-not (Test-GcloudResource secrets describe $secret)) { throw "Create Secret Manager secret '$secret' before deploying." }
     Invoke-RequiredGcloud secrets add-iam-policy-binding $secret --member "serviceAccount:$RuntimeAccount" --role roles/secretmanager.secretAccessor --quiet
 }
 
@@ -89,19 +99,27 @@ if ($NoPublish) {
     $SecretBindings += ',CLOUDFLARE_API_TOKEN=courtside-cf-api-token:latest'
 }
 
-Invoke-RequiredGcloud builds submit --config hosted/cloudbuild.yaml --substitutions "_IMAGE=$Image" . --quiet
+$BuildArguments = @('builds', 'submit', '--config', 'hosted/cloudbuild.yaml', '--substitutions', "_IMAGE=$Image", '.', '--quiet')
+if ($BuildSourceBucket) {
+    $BuildArguments += @('--gcs-source-staging-dir', "gs://$BuildSourceBucket/source",
+        '--service-account', "projects/$ProjectId/serviceAccounts/courtside-build@$ProjectId.iam.gserviceaccount.com")
+}
+Invoke-RequiredGcloud @BuildArguments
 Invoke-RequiredGcloud run deploy $Service --image $Image --region $Region --service-account $RuntimeAccount `
-    --no-allow-unauthenticated --concurrency 1 --max-instances 1 --timeout 600 --memory 1Gi `
+    --no-allow-unauthenticated --concurrency 1 --max-instances 1 --min-instances 0 --timeout 600 --memory $Memory --cpu $Cpu `
     --set-env-vars $Environment --set-secrets $SecretBindings --quiet
 
 $Url = Invoke-RequiredGcloud run services describe $Service --region $Region --format "value(status.url)"
 Invoke-RequiredGcloud run services add-iam-policy-binding $Service --region $Region --member "serviceAccount:$SchedulerAccount" --role roles/run.invoker --quiet
 
-& $Gcloud scheduler jobs describe courtside-five-minute --location $Region 2>$null
-if ($LASTEXITCODE -eq 0) {
+if (Test-GcloudResource scheduler jobs describe courtside-five-minute --location $Region) {
     Invoke-RequiredGcloud scheduler jobs update http courtside-five-minute --location $Region --schedule "*/5 * * * *" --time-zone UTC --http-method POST --uri "$Url/run" --oidc-service-account-email $SchedulerAccount --oidc-token-audience $Url --max-retry-attempts 0 --attempt-deadline 600s --quiet
 } else {
     Invoke-RequiredGcloud scheduler jobs create http courtside-five-minute --location $Region --schedule "*/5 * * * *" --time-zone UTC --http-method POST --uri "$Url/run" --oidc-service-account-email $SchedulerAccount --oidc-token-audience $Url --max-retry-attempts 0 --attempt-deadline 600s --quiet
 }
 
 Write-Host "Courtside worker deployed at $Url (IAM protected)."
+if ($StartPaused) {
+    Invoke-RequiredGcloud scheduler jobs pause courtside-five-minute --location $Region --quiet
+    Write-Host 'Scheduler paused for verified state handoff.'
+}

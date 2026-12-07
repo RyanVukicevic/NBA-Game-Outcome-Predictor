@@ -21,7 +21,7 @@ from scheduler import plan, refresh_tracking, tick
 from tracking import Ledger, utc
 
 from hosted.notifications import EmailNotifier, deliver_locked_alerts
-from hosted.state import StateStore
+from hosted.state import StateStore, build_runtime_bundle
 
 
 CORE_TABLES = ("schedules", "forecasts", "odds", "results", "decisions", "eligibility", "scheduler_slots")
@@ -93,7 +93,8 @@ class HostedWorker:
                 before = core_fingerprint(ledger)
                 run_id = ledger.start_worker_run(revision, now)
                 import joblib
-                model_id = joblib.load(model_path).metadata["model_id"]
+                original_metadata = joblib.load(model_path).metadata
+                model_id = original_metadata["model_id"]
                 force = any(item['status'] == 'due' for item in plan(ledger, model_id))
                 outcome = tick(ledger, model_id, refresh=lambda: refresh_tracking(
                     ledger, model_path, config_path, force=force, expected_model_id=model_id))
@@ -108,6 +109,9 @@ class HostedWorker:
                 degraded = bool(outcome.get('error')) or not outcome.get('budget', {}).get('ready', False)
                 ledger.finish_worker_run(run_id, 'degraded' if degraded else 'success', summary, next_wake=wake)
 
+            updated_metadata = joblib.load(model_path).metadata
+            if updated_metadata.get('snapshot_hash') != original_metadata.get('snapshot_hash'):
+                self.store.put('state/runtime.tar.gz', build_runtime_bundle(self.root, model_path), 'application/gzip')
             # Persist collection before attempting publication; a failed deploy cannot lose quota history.
             self.store.save_ledger(db_path)
             published = None

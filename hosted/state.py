@@ -120,6 +120,15 @@ class GoogleStateStore(StateStore):
         blob.upload_from_string(data, content_type=content_type,
                                 if_generation_match=self.generations.get(name, 0))
         self.generations[name] = blob.generation
+        if name == 'state/predictions.sqlite3.gz':
+            from google.api_core.exceptions import PreconditionFailed
+            day = datetime.now(timezone.utc).date().isoformat()
+            backup_name = self.key(f'backups/{day}.sqlite3.gz')
+            if not self.bucket.blob(backup_name).exists():
+                try:
+                    self.bucket.copy_blob(blob, self.bucket, backup_name, if_generation_match=0)
+                except PreconditionFailed:
+                    pass
 
     @contextmanager
     def lease(self):

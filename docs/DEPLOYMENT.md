@@ -1,5 +1,51 @@
 # Free-Tier Deployment Runbook
 
+## December 2026 Google Trial Deployment
+
+The configured project is `courtside-nba-ryanv`, with a private Cloud Run service
+`courtside-worker` in `us-east1`. Its Odds API key is in Secret Manager, accessed
+only by the runtime service identity. The account remains a **free trial**;
+deployment does not upgrade it to paid billing. Google stops trial resources
+after 90 days or exhaustion of the $300 credit unless the owner manually
+upgrades. This is not a permanent free-hosting guarantee.
+
+Project-scoped usage alerts are configured at $0.50, $1, and $5 per month,
+excluding credits so underlying consumption is visible. Alerts are not a hard
+cap. Review the trial end date and remaining credits in the billing dashboard.
+
+Private state lives in `gs://courtside-nba-ryanv-state/courtside/`. A successful
+checkpoint retains one daily ledger backup; `hosted/gcs_lifecycle.json` removes
+backups after 30 days. Bucket soft delete is disabled to avoid retaining every
+overwritten full-ledger snapshot. The local migration ledger is a rollback copy;
+never upload it over an active cloud ledger.
+
+The migration ledger is approximately 1.9 GB uncompressed. The deployment uses
+8 GiB memory because Cloud Run temporary files consume memory and a consistent
+SQLite backup requires a second copy. Do not assume this workload stays inside
+ongoing monthly free allowances. `-Memory` and `-Cpu` are explicit deployment
+parameters; compacting repeated archived inputs and reducing idle work are
+future cost improvements.
+
+The scheduler is `courtside-five-minute`. Use `-StartPaused` during migration,
+verify an actual refresh/checkpoint, then resume it. Keep the PC collector
+disabled only after cloud verification. Use `/health` for the authenticated
+health check; `/healthz` is retained for local compatibility.
+
+Cloudflare publication is currently disabled (`PUBLISH_PAGES=false`). Cloud
+collection and the public Pages snapshot are independent: automatic publication
+still needs the Cloudflare account ID and a Pages-scoped token. Local dashboards
+also keep reading their local ledger until a cloud download/sync is configured.
+
+**Handoff status:** the December 6 migration test reached the authenticated
+worker and restored/checkpointed a valid ledger, but a forced fresh NBA data
+request raised `ReadTimeout`. Forecast, odds, result, and decision counts were
+unchanged. The cloud scheduler remains **paused**, and `Courtside Predictions`
+on Windows was re-enabled. Always-on cloud collection is not yet active. The
+next deployment must resolve and test NBA data access from its hosting network;
+do not bypass the freshness checks or label a cached-only run as healthy.
+
+Official trial terms: <https://cloud.google.com/free/docs/free-cloud-features>.
+
 ## Google-Only Collector (Recommended)
 
 The collector can now keep private state in Google Cloud Storage using its

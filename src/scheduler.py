@@ -163,6 +163,8 @@ def refresh_tracking(ledger, model_path, config_path, force=False, expected_mode
     if games:
         rows = prediction_rows(config, result, games)
         ledger.import_forecasts({"model": result.metadata, "predictions": rows.to_dict(orient="records")})
+    from runtime_state import persist_prediction_state
+    persist_prediction_state(result, model_path)
     with ledger.db:
         ledger.db.execute("INSERT OR REPLACE INTO scheduler_leases VALUES(?,?,?)",
                           ("refresh:"+result.metadata["model_id"], "daily-data", now))
