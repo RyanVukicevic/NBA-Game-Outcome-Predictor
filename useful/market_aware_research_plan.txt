@@ -1,0 +1,143 @@
+MARKET-AWARE PROBABILITIES AND ENTRY TIMING - DECEMBER 7, 2026
+==========================================================
+Status: proposed research, not implemented or promoted to production.
+Keep the existing odds-free logistic model and immutable paper policies intact.
+
+WHY THIS IDEA EXISTS
+-------------------
+Ryan wants a system that can distinguish the most likely winner from the best
+bet at an offered price, then evaluate whether to enter now, wait, or pass.
+Those questions differ. A 40% underdog at +200 has estimated EV of 20%, even
+though its opponent is still the more likely winner. Positive estimated EV
+depends on the probability being reliable; a high payout alone proves nothing.
+
+ODDS HAVE TWO ROLES
+------------------
+1. Information: market prices summarize information relevant to win probability.
+2. Payoff: the executable price determines the money won if the selected side wins.
+The market-aware predictor may use odds as information. The decision layer must
+still use the offered price separately to calculate payoff, EV, and risk.
+A classifier trained on win/loss labels does not automatically learn whether
+to wager or when to wait. A programmable decision policy does not require RL.
+
+NO-VIG REMINDER AND IMPORTANT THRESHOLDS
+--------------------------------------
+For same-time, same-book two-way decimal prices dA and dB, raw implied chances
+are qA=1/dA and qB=1/dB. Proportional no-vig pA=qA/(qA+qB), pB=1-pA.
+This normalization is an estimate, not the true probability or a uniquely
+correct way to remove margin. Do not mix asynchronous quotes or different books
+and claim that their sum is one book's overround.
+Example: -110/-110 implies 52.38% on each side (104.76% total); proportional
+no-vig probabilities are 50% each. A model saying 51% exceeds this market
+estimate but is still below the 52.38% break-even chance at the offered price.
+Use p*d-1 for EV; do not use no-vig odds as executable payouts or subtract vig
+again. Overround is not a guaranteed realized sportsbook profit percentage.
+
+CHALLENGER FAMILY - SUPERVISED, NOT RL
+------------------------------------
+A. Current odds-free team model: unchanged benchmark.
+B. Market-only benchmark: no-vig price probability, optionally calibrated using
+   past training data only.
+C. Regularized logistic stacker: out-of-fold team-model log odds + market log
+   odds + time until tipoff. Every training base-model forecast must be produced
+   without training on its own game or future games.
+D. Market-offset residual model: logit(p)=logit(p_market)+g(team information,
+   model/market disagreement, recent observed movement, quote age). Start g as a
+   small regularized linear model; test fixed offset against a learned market
+   coefficient rather than presuming either is optimal.
+E. Context-dependent blend / mixture of experts: learn which signals deserve
+   weight in early-season, uncertain-roster, favorite/underdog, or time-to-tipoff
+   contexts. Strong shrinkage and minimum sample sizes are essential.
+All models can combine information without assuming the sources are independent.
+Do not simply add independent-model probabilities or count shared news twice.
+
+MARKET HISTORY FEATURES TO EXPLORE
+----------------------------------
+- Current same-book no-vig probability and overround.
+- Changes since 6h/1h ago, change rate, and reversals, when actually observed.
+- Cross-book disagreement using contemporaneous paired moneylines.
+- Earliest observed quote, age, hours until game, sample count, and missingness.
+- Team-model versus market disagreement; forecast and roster-news freshness.
+- Optional separately sourced timestamped injury/lineup changes in future work.
+Never call earliest observed price the opening line unless it is verified.
+Do not interpolate an unobserved executable price. Closing prices may evaluate
+earlier decisions but cannot be inputs to them. No causal claim follows solely
+from a line change. A changed price can reflect changed win probability.
+
+ENTRY POLICY AND SIMULATOR
+--------------------------
+First build a finite-wallet replay at existing observed T-6h/T-1h opportunities.
+State: available bankroll, outstanding wagers/exposure, latest probability,
+current paired prices, observed price path, freshness, eligibility, and time left.
+Actions: wait, pass, or bet home/away with an allowed stake. Begin with at most
+one entry per game per portfolio. No hedge/cash-out/duplicate-entry assumptions.
+Execution: use an available quote at the decision time, explicit delay/fill rules,
+and immutable records. Release funds at an auditable settlement observation.
+Use identical starting wallets, opportunity sets, and exposure constraints for
+comparisons. Total historical stake is turnover, not required starting capital.
+Raw profit alone can favor reckless stakes; compare terminal log wealth, ROI,
+drawdown, available capital, total turnover, exposure, and probability of ruin.
+Staking candidates: fixed units, capped bankroll fraction, capped fractional
+Kelly with calibration uncertainty. None is promoted based on replay alone.
+
+WHEN TO BET: A REAL SEQUENTIAL RESEARCH QUESTION
+-----------------------------------------------
+At the last opportunity, for a fixed stake and expected-profit objective,
+positive EV requires p>1/d (or p>(1+minimum_EV)/d for an EV buffer).
+Earlier, positive EV now is not proof that entering now is best. Compare the
+expected utility of an available wager with passing and the expected utility
+of waiting, conditional only on information known now. Waiting has no guaranteed
+benefit: prices can worsen or disappear and new information can change p.
+Start with prespecified entry rules. Then compare supervised next-opportunity
+market-state forecasts and backward optimal-stopping / dynamic-programming
+policies. A learned continuation value can support wait/bet decisions without
+deep RL. It must not choose the best future quote using hindsight.
+
+RL IS A LATER CHALLENGER, NOT A REQUIREMENT
+------------------------------------------
+An offline RL agent could use the same state/actions and a risk-aware terminal
+reward. A valid implementation needs adequately covered price trajectories,
+timely availability information, conservative fills, and train/test separation.
+Our own archive is sparse, with uneven/missing snapshots, so a simulator must
+not manufacture profitable actions in unobserved intervals. Small paper bets
+are assumed not to move the market or change game outcomes.
+Ordinary dynamic programming already models sequential decisions; simulation
+is an evaluation environment, not automatically reinforcement learning.
+Retain simple thresholds and stopping rules as benchmarks. RL must improve
+untouched forward performance at matched risk to earn promotion.
+
+TRAINING AND ACCEPTANCE CHECKS
+-----------------------------
+[ ] Audit real snapshot coverage before deciding model complexity or timing grid.
+[ ] Align game, book, schedule revision, source time, receipt time, and cutoff.
+[ ] Split chronologically by whole game dates; keep all snapshots of one game
+    in the same outer fold. Per-game weights prevent densely sampled games from
+    dominating training. Cluster uncertainty by game/date rather than snapshot.
+[ ] Fit scaling, feature selection, stacking, calibration, and policy tuning
+    within training/validation blocks; lock a later untouched test block.
+[ ] Assess log loss, Brier, and reliability by horizon, odds band, and selected
+    bet slice. Aggregate calibration alone can hide underdog-specific errors.
+[ ] Compare odds-free, market-only, market-aware, and residual variants on
+    matched games/prices. More winner accuracy alone is insufficient.
+[ ] Replay finite bankrolls with realistic exposure/settlement and no future data.
+[ ] Compare entry rules, supervised continuation values, then an optional RL agent.
+[ ] Account for all attempted variants and multiple testing. Existing high-EV
+    threshold replay profits are exploratory, not clean forward proof.
+[ ] Freeze challenger IDs and rules and run separate prospective paper portfolios.
+
+DATA AND BUDGET
+---------------
+Existing archived quotes can support analysis without another API call. Existing
+T-6h/T-1h collection can feed all research models; predictions do not cost odds
+credits. Denser collection requires an explicit budget and coverage policy.
+The Odds API historical prices require a paid plan and use a 10x multiplier
+per region/market/snapshot for featured markets. Do not buy a subscription or
+change the 12/day, 450/cycle collection limits as part of this proposal.
+Always-on cloud collection remains unresolved until NBA network access is fixed.
+
+REFERENCES
+----------
+https://scikit-learn.org/stable/modules/calibration.html
+https://scikit-learn.org/stable/auto_examples/model_selection/plot_cost_sensitive_learning.html
+https://the-odds-api.com/historical-odds-data/
+https://proceedings.mlr.press/v283/panaganti25a.html

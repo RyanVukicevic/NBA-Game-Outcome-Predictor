@@ -1,6 +1,11 @@
 BETTING RESEARCH FOLLOW-UP - DECEMBER 6, 2026
 ============================================
 
+December 7 follow-up: see useful/market_aware_research_plan.txt for the proposed
+market-aware probability challenger, odds-as-information versus odds-as-payoff,
+finite-bankroll replay, learned entry timing, context-dependent model blends,
+and optional later offline RL. These are research ideas, not production changes.
+
 Higher EV thresholds
 --------------------
 Added 9%, 11%, 13%, 15%, and 20% to the reporting layer. They reuse the exact
