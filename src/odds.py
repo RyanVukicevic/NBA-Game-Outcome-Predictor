@@ -8,12 +8,14 @@ import requests
 from nba_api.stats.static import teams
 
 from tracking import utc
+from bookmakers import load_bookmakers
 
 API_URL = "https://api.the-odds-api.com/v4/sports/basketball_nba/odds"
 START_TIME_TOLERANCE = pd.Timedelta(minutes=15)
 
 
-def ingest_odds(ledger, events, received=None, bookmakers=("draftkings", "fanduel")):
+def ingest_odds(ledger, events, received=None, bookmakers=None):
+    bookmakers = load_bookmakers()['tracked'] if bookmakers is None else bookmakers
     received = utc(received)
     names = {t["full_name"]: t["abbreviation"] for t in teams.get_teams()}
     names["LA Clippers"] = "LAC"
@@ -84,7 +86,8 @@ def ingest_odds(ledger, events, received=None, bookmakers=("draftkings", "fandue
     return stats
 
 
-def collect_odds(ledger, bookmakers=("draftkings", "fanduel"), session=None, purpose="manual"):
+def collect_odds(ledger, bookmakers=None, session=None, purpose="manual"):
+    bookmakers = load_bookmakers()['tracked'] if bookmakers is None else bookmakers
     key = os.environ.get("ODDS_API_KEY")
     if not key:
         raise ValueError("Set ODDS_API_KEY locally. No request was made.")

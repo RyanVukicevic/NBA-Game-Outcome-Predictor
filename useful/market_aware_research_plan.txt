@@ -3,6 +3,94 @@ MARKET-AWARE PROBABILITIES AND ENTRY TIMING - DECEMBER 7, 2026
 Status: proposed research, not implemented or promoted to production.
 Keep the existing odds-free logistic model and immutable paper policies intact.
 
+DECEMBER 7 EXTENSION: PRICING, LINE SHOPPING, AND PAYOFF LABELS
+----------------------------------------------------------
+The overall goal is a basketball learning tool with understandable forecasts,
+price-aware paper decisions, entry timing, finite bankrolls, and eventually
+autonomous policies. It is not solely a contest for winner accuracy.
+
+Implemented collection/display extension (separate from the proposed model):
+- bookmaker_config.json tracks DraftKings, FanDuel, BetMGM, and BetRivers.
+- The confirmed-account price-comparison list starts with DraftKings/FanDuel;
+  other tracked books are market observations, not assumed usable accounts.
+- Latest unavailable quotes invalidate older ones. Comparison requires matched
+  schedules and fresh paired moneylines, and preserves book/quote identity.
+- Existing paper policies still lock their original DraftKings quotes. A new
+  best-available-book paper policy has NOT been enabled or backfilled.
+- Up to ten named books in one moneyline request count as one region for quota.
+  Do not increase polling frequency, the daily cap, or cycle cap implicitly.
+- Current provider docs restrict Caesars/Fanatics prices to paid plans. A user
+  sportsbook account does not itself grant API coverage. No upgrade is approved.
+
+Bookmaker fundamentals to retain:
+- Fair decimal prices are 1/p. A bookmaker generally shortens payouts relative
+  to fair prices; it does not need to secretly wager alongside the customer.
+- Illustrative proportional overround m: qF=(1+m)*estimated_pF, qU=(1+m)*(1-pF),
+  provided both q values stay below 1; offered decimals are 1/q. This is a
+  teaching model, not a claim that every book allocates margin this way.
+- True pF=.60 and correct estimate .60 with m=.05 gives qF=.63/qU=.42 and bettor
+  EV of about -4.76% on either side before rounding the American display.
+- True pF=.60 but book estimate .55 with the same margin gives qF=.5775/qU=.4725.
+  Betting F then has true hypothetical EV .60/.5775-1=+3.896%. Margin alone does
+  not guarantee every offered side is negative EV relative to true probability.
+- At -110/-110, two opposing $110 stakes produce $220 collected and a $210
+  gross return to the winner, leaving $10. This outcome-independent margin
+  assumes balanced liabilities. With one-sided exposure the book can lose.
+- Overround is not identical to realized hold or guaranteed profit. Higher
+  expected house profit does not imply every customer loses every period.
+- American signs are a format: fair 60/40 is -150/+150; fair 50/50 is +100/+100
+  (equivalently -100/-100). -110/-110 is a margin-bearing choice, not the unique
+  representation of a true 50/50 event.
+- Fair opposing American prices have equal magnitudes with opposite signs,
+  apart from the +/-100 equivalence. Positive margin breaks that symmetry.
+  Both prices can improve together when margin falls; they need not move in
+  strictly opposite directions when both probability and margin are changing.
+
+How the supervised rows and rewards should look:
+- Retain raw same-time per-book paired quotes, source/receipt timestamps,
+  scheduled tipoff revision, decimal payouts, and game ID.
+- Build one game/time probability row with team deltas, Elo, out-of-fold team
+  probability, paired no-vig market estimates/robust consensus, previous observed
+  movement, quote age, and missingness. Do not fabricate missing earlier prices.
+- The outcome label remains home_win=0/1 for every snapshot of that game. It is
+  unknown at inference. Odds and time change features; they do not change who won.
+- After settlement, per-dollar return labels are R_home=y*d_home-1,
+  R_away=(1-y)*d_away-1, and R_pass=0. These are known historical hypothetical
+  counterfactual returns at captured prices, not proof of executable real fills.
+- A supervised expected-return model is a valid separate challenger. With a
+  correct probability model its conditional mean is already p*d-1; direct return
+  regression is not automatically better and can be noisy at long prices.
+- Outcome/payout-dependent class weights can distort probabilities. Start with
+  proper probability loss and a separate payoff/risk policy; compare monetary
+  policy objectives or carefully validated hybrid losses as research variants.
+
+Additional worthwhile research / TODO:
+[ ] New immutable best-book policy: persist selected book, quote ID, side,
+    decision time, accepted/simulated payout, stake, and reasons for passing.
+[ ] Compare DraftKings-only, FanDuel-only, and best-confirmed-account execution
+    using the same game/time opportunities, probabilities, and exposure budget.
+[ ] Market consensus: robust aggregates, contemporaneous timestamps, and an
+    optional leave-target-book-out benchmark. Correlated books are not independent
+    votes and should not create artificial statistical confidence.
+[ ] Preserve per-book wallets and outstanding funds in the finite-bankroll
+    simulator; do not assume instant costless transfers between accounts.
+[ ] Compare probability-loss models, action-return regression, and risk-aware
+    policy optimization on untouched later dates; never tune and test on the
+    same profitable replay. Keep all snapshots of a game in one fold.
+[ ] Add accepted-price/latency/missing-quote scenarios before claiming executable
+    profitability. Track matched-sample ROI, bankroll growth, drawdown, and coverage.
+[ ] Future dashboard explainer: show why the model's most likely winner can
+    differ from the value selection, with probability, break-even, and offered
+    payout side by side. No claim of optimality from a large estimated EV alone.
+
+Research terms/resources: probabilistic forecasting; decision theory;
+cost-sensitive learning; quantitative sports betting; market microstructure;
+line shopping; optimal stopping; portfolio/risk management; offline RL.
+https://the-odds-api.com/sports-odds-data/bookmaker-apis.html
+https://the-odds-api.com/liveapi/guides/v4/
+https://support.draftkings.com/dk/en-ca/understanding-odds?id=kb_article_view&sysparm_article=KB0010466
+https://scikit-learn.org/stable/auto_examples/model_selection/plot_cost_sensitive_learning.html
+
 WHY THIS IDEA EXISTS
 -------------------
 Ryan wants a system that can distinguish the most likely winner from the best

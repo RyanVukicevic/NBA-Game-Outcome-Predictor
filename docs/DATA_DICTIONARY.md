@@ -1,5 +1,26 @@
 # Data Dictionary
 
+## Multi-Book Observation and Price Comparison
+
+`bookmaker_config.json` separates `tracked` market feeds from `bettable` confirmed
+accounts. Defaults track DraftKings, FanDuel, BetMGM, and BetRivers; confirmed
+accounts initially include DraftKings/FanDuel. Adding a tracked source never
+implicitly marks it as an available betting account. The current provider lists
+Caesars/Fanatics coverage as paid-only, so they are not enabled by default.
+
+The bulk moneyline collector requests all configured books at the same scheduled
+times. Up to ten books retain one-region quota cost, with existing daily/cycle
+limits. Original per-book observations stay in `odds`; missing books are explicit
+unavailable observations. The dashboard's `best_prices` is a read-only comparison,
+not a changed official paper decision. It selects the highest decimal price for
+each side among fresh, latest, schedule-matched confirmed-account quotes and
+retains bookmaker, quote ID, source time, and receipt time. A withdrawn latest
+quote blocks fallback to an older price. Equal prices use a stable book-name tie
+break. Returned prices are indicative; accepted real execution is not guaranteed.
+
+The official DraftKings paper cohorts remain unchanged. A future best-book policy
+must get its own identity and store the chosen quote/book in each locked wager.
+
 The source of truth is `data/tracking/predictions.sqlite3`. It is ignored by Git
 and persisted as a compressed private R2 object in the hosted design.
 

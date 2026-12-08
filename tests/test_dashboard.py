@@ -158,6 +158,26 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(game['odds']['home_decimal'],1.8)
         self.assertEqual(game['probability'],.9)
 
+    def test_line_shopping_is_separate_from_the_selected_book_and_ignores_withdrawn_quotes(self):
+        self.seed()
+        now=utc('2026-10-20T21:59:00Z')
+        with Ledger(self.path) as ledger:
+            ledger.quote(self.game['id'],'draftkings',now,self.tip,1.8,2.1,now)
+            ledger.quote(self.game['id'],'fanduel',now,self.tip,1.7,2.2,now)
+            ledger.quote(self.game['id'],'betmgm',now,self.tip,2.,2.5,now)
+        service=Dashboard(self.path,Path(self.temp.name)/'absent.joblib')
+        with patch.object(service,'model_info',return_value={'available':True,'compatible':True,'model_id':'model'}):
+            game=service.overview(now=now)['games'][0]
+        self.assertEqual(game['odds']['bookmaker'],'draftkings')
+        self.assertEqual(game['best_prices']['home']['bookmaker'],'draftkings')
+        self.assertEqual(game['best_prices']['away']['bookmaker'],'fanduel')
+        later=utc('2026-10-20T21:59:30Z')
+        with Ledger(self.path) as ledger:
+            ledger.quote(self.game['id'],'fanduel',later,self.tip,received=later,status='unavailable')
+        with patch.object(service,'model_info',return_value={'available':True,'compatible':True,'model_id':'model'}):
+            game=service.overview(now=later)['games'][0]
+        self.assertEqual(game['best_prices']['away']['bookmaker'],'draftkings')
+
     def test_missing_ledger_does_not_create_one(self):
         service=Dashboard(self.path,Path(self.temp.name)/'absent.joblib')
         overview=service.overview(now=self.now)

@@ -10,6 +10,7 @@ import zipfile
 import pandas as pd
 
 from dashboard.service import Dashboard, clean, utc
+from bookmakers import load_bookmakers
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).parent / "static"
@@ -55,7 +56,7 @@ def export_snapshot(output: Path = DEFAULT_OUTPUT, service=None, days: int = 90)
         encoding="ascii",
     )
 
-    books = ("draftkings", "fanduel")
+    books = load_bookmakers()['tracked']
     overviews = {}
     game_ids = set()
     generated = utc()

@@ -20,6 +20,8 @@ from production import load_production_config, production_model_path
 from provenance import implementation_id, runtime_versions
 from tracking import Ledger, Policy, DB_PATH, american_odds, probability_report, summarize, utc
 from standings import read_standings
+from bookmakers import load_bookmakers, BOOKMAKER_NAMES
+from line_shopping import best_prices
 from nba_api.stats.static.teams import get_teams
 
 CONFIDENCE_THRESHOLDS = (0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.95)
@@ -247,10 +249,12 @@ class Dashboard:
         model = self.model_info()
         model_id = model.get('model_id', 'unavailable')
         policy = Policy(model_id, bookmaker=bookmaker)
+        bookmaker_settings = load_bookmakers()
         base = dict(as_of=now, model=model, policy={**asdict(policy), 'id': policy.id},
                     standings=read_standings(now),
                     teams={t['abbreviation']: dict(name=t['full_name'], city=t['city'], nickname=t['nickname'], id=t['id']) for t in get_teams()},
-                    games=[], policies=[], books=['draftkings', 'fanduel'],
+                    games=[], policies=[], books=list(bookmaker_settings['tracked']),
+                    bettable_books=list(bookmaker_settings['bettable']),bookmaker_names=BOOKMAKER_NAMES,
                     system=dict(ledger_available=False, read_only=True, hosting='Local computer', scheduler='No recorded activity'))
         if not self.db_path.exists():
             return base
@@ -260,6 +264,15 @@ class Dashboard:
                 AND id=(SELECT id FROM odds WHERE game_id=o.game_id AND bookmaker=? AND received<=? AND updated<=?
                 ORDER BY received DESC,id DESC LIMIT 1)''', (bookmaker, now, now, bookmaker, now, now))
             odds = {q['game_id']: q for q in quotes}
+            placeholders=','.join('?' for _ in bookmaker_settings['bettable'])
+            shopping_quotes=ledger.rows(f'''SELECT o.* FROM odds o WHERE bookmaker IN ({placeholders})
+                AND received<=? AND updated>=? AND updated<=?
+                AND id=(SELECT id FROM odds WHERE game_id=o.game_id AND bookmaker=o.bookmaker
+                    AND received<=? ORDER BY received DESC,id DESC LIMIT 1)''',
+                (*bookmaker_settings['bettable'],now,utc(pd.Timestamp(now)-pd.Timedelta(minutes=10)),now,now))
+            shopping_by_game={}
+            for quote in shopping_quotes:
+                shopping_by_game.setdefault(quote['game_id'],[]).append(quote)
             decisions = {d['game_id']: d for d in ledger.rows('SELECT * FROM decisions WHERE policy_id=? AND created<=?', (policy.id, now))}
             paper = ledger.paper_rows(policy.id, now)
             locked = {r['game_id']: r for r in paper.to_dict('records') if r['strategy'] == 'model_value'}
@@ -297,6 +310,7 @@ class Dashboard:
                     probability=f['probability'] if f else None, forecast_at=f['issued'] if f else None,
                     forecast_id=f['id'] if f else None, forecast_count=None,
                     odds=self.quote_view(q), eligibility=readiness, signal=preview,
+                    best_prices=best_prices(shopping_by_game.get(gid,[]),game,now,bookmaker_settings['bettable']),
                     official=clean({**decisions[gid], 'payload': json.loads(decisions[gid]['payload'])}) if gid in decisions else None))
             base['games'].sort(key=lambda g: (g['tipoff'], g['id']))
             base['policies'] = [dict(id=p['id'], **json.loads(p['payload'])) for p in ledger.rows('SELECT * FROM policies')]

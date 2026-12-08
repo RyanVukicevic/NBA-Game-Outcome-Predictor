@@ -1,4 +1,4 @@
-const CACHE='courtside-shell-v2';
+const CACHE='courtside-shell-v3';
 const SHELL=['/','/index.html','/style.css','/app.js','/deployment.js','/vendor/lucide.js','/favicon.svg','/icon-192.png','/icon-512.png','/site.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));

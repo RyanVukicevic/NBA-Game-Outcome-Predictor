@@ -5,6 +5,11 @@ See useful/market_aware_research_plan.txt for market-aware logistic challengers,
 no-vig and break-even reminders, finite-wallet betting simulation, bet/wait/pass
 policies, learned entry timing, context-dependent model blends, and optional RL.
 Status: proposed separate research; no change to production or API budget.
+December 7 extension in that file: multi-book price comparisons, fair odds and
+bookmaker margin examples, raw/engineered training rows, payoff labels, direct
+return-model challengers, and per-book bankroll/entry-policy TODOs. Four-book
+collection and fresh confirmed-account comparison are implemented; the new
+market-aware predictor and best-book paper execution policy remain research.
 
 PROJECT ROADMAP - September 9, 2026
 =================================

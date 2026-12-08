@@ -4,6 +4,11 @@
 
 ### Added
 
+- Four-book bulk moneyline collection (DraftKings, FanDuel, BetMGM, BetRivers)
+  within the existing one-credit request size, with a separate confirmed-account
+  list and fresh best-price comparisons on game cards and rows. Existing paper
+  cohorts keep their original bookmaker and immutable decisions.
+
 - Official NBA season records and East/West positions on game cards, compact
   rows, matchup/team details, and the Elo leaderboard. Standings refresh daily
   after 4 AM Eastern, show snapshot age, and use no Odds API credits.

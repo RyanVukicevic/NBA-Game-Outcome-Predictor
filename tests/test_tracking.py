@@ -152,7 +152,7 @@ class TrackingTests(unittest.TestCase):
                                                                             dict(name="New York Knicks", price=2.1)])])])
 
     def test_adapter_mapping_and_missing_book(self):
-        stats = ingest_odds(self.ledger, [self.event()], QUOTE)
+        stats = ingest_odds(self.ledger, [self.event()], QUOTE, ('draftkings','fanduel'))
         self.assertEqual(stats["matched"], 1)
         self.assertEqual(stats["quotes"], 1)
         self.assertEqual(stats["unavailable"], 1)
