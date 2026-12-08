@@ -1,5 +1,11 @@
 
 
+LATEST RESEARCH FOLLOW-UP - DECEMBER 7, 2026
+See useful/market_aware_research_plan.txt for market-aware logistic challengers,
+no-vig and break-even reminders, finite-wallet betting simulation, bet/wait/pass
+policies, learned entry timing, context-dependent model blends, and optional RL.
+Status: proposed separate research; no change to production or API budget.
+
 PROJECT ROADMAP - September 9, 2026
 =================================
 
