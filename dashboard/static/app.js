@@ -39,8 +39,12 @@ async function staticApi(path){
   const u=new URL(path,'https://courtside.invalid/'),name=u.pathname.replace(/^\//,'');
   if(name==='overview')return staticJson(`/data/overview/${encodeURIComponent(u.searchParams.get('bookmaker')||'draftkings')}.json`);
   if(name==='game'){
-    const games=await staticJson(`/data/games/${encodeURIComponent(u.searchParams.get('bookmaker')||'draftkings')}.json`);
-    const game=games[u.searchParams.get('id')||''];
+    const book=u.searchParams.get('bookmaker')||'draftkings',id=u.searchParams.get('id')||'';
+    const manifest=await staticJson('/data/manifest.json');
+    const chunk=manifest.game_chunks?.[book]?.[id];
+    if(manifest.format===2&&!chunk)throw new Error('Published matchup is unavailable.');
+    const games=await staticJson(manifest.format===2?`/data/games/${encodeURIComponent(book)}/${encodeURIComponent(chunk)}`:`/data/games/${encodeURIComponent(book)}.json`);
+    const game=games[id];
     if(!game)throw new Error('Published matchup is unavailable.');
     return game;
   }

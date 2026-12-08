@@ -21,6 +21,12 @@ break. Returned prices are indicative; accepted real execution is not guaranteed
 The official DraftKings paper cohorts remain unchanged. A future best-book policy
 must get its own identity and store the chosen quote/book in each locked wager.
 
+Published snapshot format 2 maps each book/game to a JSON chunk in
+`data/manifest.json`. Chunks retain complete exported game histories, hold up to
+ten games, and are capped at 20 MiB. The exporter rejects any asset over Pages'
+25 MiB limit. The browser retains compatibility with the original per-book
+aggregate format. Published best-price labels explicitly refer to snapshot time.
+
 The source of truth is `data/tracking/predictions.sqlite3`. It is ignored by Git
 and persisted as a compressed private R2 object in the hosted design.
 

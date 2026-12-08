@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from dashboard.server import private_bind_host
-from dashboard.export_static import build_archive, export_snapshot
+from dashboard.export_static import build_archive, export_snapshot, write_game_chunks
 from dashboard.service import Dashboard, ReadLedger, STRATEGY_DETAILS, ev_strategy_rows, signal, threshold_strategy_rows, forward_strategy_results
 from tracking import Ledger, Policy, utc
 
@@ -61,7 +61,9 @@ class DashboardTests(unittest.TestCase):
             self.assertTrue((output / 'apple-touch-icon.png').exists())
             self.assertTrue((output / 'site.webmanifest').exists())
             self.assertTrue((output / 'service-worker.js').exists())
-            games = json.loads((output / 'data/games/draftkings.json').read_text())
+            self.assertEqual(summary['format'],2)
+            chunk=summary['game_chunks']['draftkings']['g1']
+            games = json.loads((output / 'data/games/draftkings' / chunk).read_text())
             self.assertEqual(games['g1']['book'], 'draftkings')
             self.assertFalse((output / '.env').exists())
             hosted = json.loads((output / 'data/overview/draftkings.json').read_text())
@@ -70,8 +72,24 @@ class DashboardTests(unittest.TestCase):
             archive = build_archive(output, Path(directory) / 'site.zip')
             with zipfile.ZipFile(archive) as bundle:
                 names = bundle.namelist()
-            self.assertIn('data/games/draftkings.json', names)
+            self.assertIn('data/games/draftkings/'+chunk, names)
             self.assertFalse(any('\\' in name for name in names))
+
+    def test_game_export_chunks_preserve_all_rows_and_respect_byte_limits(self):
+        with TemporaryDirectory() as directory:
+            payloads={f'g{i}':{'history':'x'*140,'name':'M?nchen'} for i in range(8)}
+            index=write_game_chunks(directory,payloads,max_bytes=400,max_games=3)
+            restored={}
+            for path in Path(directory).glob('*.json'):
+                self.assertLessEqual(path.stat().st_size,400)
+                restored.update(json.loads(path.read_text()))
+            self.assertEqual(restored,payloads)
+            self.assertEqual(set(index),set(payloads))
+
+    def test_unshardable_single_game_fails_instead_of_producing_unhostable_asset(self):
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError,'Single game'):
+                write_game_chunks(directory,{'g':{'history':'x'*500}},max_bytes=100)
 
     def test_fresh_value_qualifies(self):
         s = signal(self.game,self.forecast,self.quote,{'status':'eligible'},self.policy,self.now)

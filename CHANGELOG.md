@@ -40,6 +40,9 @@
 
 ### Changed
 
+- Split published game histories into bounded JSON chunks with a versioned
+  manifest, retaining old-export compatibility and enforcing Pages asset limits.
+
 - Persist refreshed prediction histories and Elo atomically after scheduler
   refreshes, so the dashboard follows live inputs without refitting weights.
 - Cloud runtime checkpoints retain refreshed input state across cold starts.

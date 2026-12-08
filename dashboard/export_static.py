@@ -23,10 +23,33 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(clean(value), ensure_ascii=True, separators=(",", ":")), encoding="utf-8")
 
 
+def write_game_chunks(directory, payloads, max_bytes=20*1024*1024, max_games=10):
+    """Bound static asset sizes while retaining every exported history row."""
+    directory=Path(directory)
+    directory.mkdir(parents=True,exist_ok=True)
+    index,parts={},[]
+    size,number=2,0
+    def flush():
+        (directory/f'part-{number:05}.json').write_text('{'+','.join(parts)+'}',encoding='ascii')
+    for game_id,payload in sorted(payloads.items()):
+        item=json.dumps(str(game_id))+':'+json.dumps(clean(payload),ensure_ascii=True,separators=(',',':'))
+        if len(item)+2>max_bytes:
+            raise ValueError(f'Single game history exceeds static asset limit: {game_id}')
+        if parts and (len(parts)>=max_games or size+len(item)+1>max_bytes):
+            flush()
+            number+=1
+            parts,size=[],2
+        size+=len(item)+(1 if parts else 0)
+        parts.append(item)
+        index[game_id]=f'part-{number:05}.json'
+    if parts:flush()
+    return index
+
+
 def build_archive(source: Path, archive: Path = DEFAULT_ARCHIVE) -> Path:
     """Create a portable Pages upload; POSIX member paths matter on Windows."""
     archive.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
         for path in sorted(source.rglob("*")):
             if path.is_file():
                 bundle.write(path, path.relative_to(source).as_posix())
@@ -79,8 +102,8 @@ def export_snapshot(output: Path = DEFAULT_OUTPUT, service=None, days: int = 90)
             except KeyError:
                 continue
             game_details[book][game_id] = payload
-    for book, payloads in game_details.items():
-        write_json(output / "data" / "games" / f"{book}.json", payloads)
+    game_chunks={book:write_game_chunks(output/'data'/'games'/book,payloads)
+                 for book,payloads in game_details.items()}
 
     teams = sorted(overviews["draftkings"]["teams"])
     all_series = []
@@ -97,8 +120,12 @@ def export_snapshot(output: Path = DEFAULT_OUTPUT, service=None, days: int = 90)
     for policy_id in sorted(policy_ids):
         write_json(output / "data" / "performance" / f"{policy_id}.json", service.performance(policy_id, now=generated))
     write_json(output / "data" / "research.json", service.research())
-    manifest = {"generated_at": generated, "days": days, "games": len(game_ids), "books": list(books)}
+    manifest = {"generated_at": generated, "days": days, "games": len(game_ids), "books": list(books),
+                "format":2,"game_chunks":game_chunks}
     write_json(output / "data" / "manifest.json", manifest)
+    for path in output.rglob('*'):
+        if path.is_file() and path.stat().st_size>25*1024*1024:
+            raise ValueError(f'Static asset exceeds Cloudflare limit: {path.relative_to(output)}')
     return clean(manifest)
 
 
